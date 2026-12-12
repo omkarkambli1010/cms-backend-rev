@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -109,7 +110,7 @@ func (s *Service) CreateSession(c *gin.Context, userID int64) error {
 	ip := ClientIP(c)
 
 	if _, err := s.db.One(c.Request.Context(), "cms.session_create",
-		userID, s.tokenHash(token), expires, nullable(ua), nullable(ip)); err != nil {
+		userID, s.tokenHash(token), expires, nullable(ua), validIP(ip)); err != nil {
 		return err
 	}
 
@@ -311,6 +312,15 @@ func ClientIP(c *gin.Context) string {
 		}
 	}
 	return c.ClientIP()
+}
+
+// validIP returns the address when it parses, otherwise nil: a malformed
+// forwarded-for header must not fail a login.
+func validIP(s string) any {
+	if _, err := netip.ParseAddr(s); err != nil {
+		return nil
+	}
+	return s
 }
 
 func nullable(s string) any {

@@ -1,14 +1,13 @@
-// Package db is the only place SQL text is built, and the only thing it ever
-// builds is `SELECT * FROM cms.<routine>($1, $2, ...)`. Every value travels as
-// a bound parameter; the routine name is validated against a strict pattern
-// and always comes from code, never from a request.
+// Package db is the only place SQL text lives. Operations are plain parameterised
+// queries (queries.go), generic reorders, or short multi-step routines
+// (routines.go) rather than stored procedures. Every value travels as a bound
+// parameter and the operation name always comes from code, never from a request.
 package db
 
 import (
 	"context"
 	"fmt"
 	"log"
-	"regexp"
 	"strings"
 	"time"
 
@@ -88,6 +87,7 @@ func New(ctx context.Context, url string, maxConns int32, statementTimeout time.
 
 	return &DB{Pool: pool}, nil
 }
+
 // Close closes the database connection pool.
 func (d *DB) Close() { d.Pool.Close() }
 
@@ -98,57 +98,62 @@ func (d *DB) Ping(ctx context.Context) bool {
 	return d.Pool.Ping(ctx) == nil
 }
 
-var routineName = regexp.MustCompile(`^cms\.[a-z_]+$`)
-
-// statement generates a parameterized SQL statement that calls a stored routine.
-// Validates routine name against strict pattern (cms.<identifier>).
-// Generates placeholder parameters ($1, $2, ...) based on argument count.
-// Returns error if routine name doesn't match expected pattern.
-func statement(fn string, n int) (string, error) {
-	if !routineName.MatchString(fn) {
-		return "", fmt.Errorf("refusing to call a routine with an unexpected name: %q", fn)
-	}
-	ph := make([]string, n)
-	for i := range ph {
-		ph[i] = fmt.Sprintf("$%d", i+1)
-	}
-	return fmt.Sprintf("SELECT * FROM %s(%s)", fn, strings.Join(ph, ", ")), nil
-}
-
 // Querier is satisfied by the pool and by a transaction.
 type Querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-// Call runs a stored routine and returns its rows.
-// Call runs a stored routine and returns all rows.
-// Wraps the pool's Call method, used for queries returning multiple rows.
-// Converts row values using type OID information for dashboard wire format.
+// Call runs the named operation and returns all its rows. The name is one of
+// a fixed set written in code (see queries.go and routines.go), never taken
+// from a request, and every value travels as a bound parameter.
 func (d *DB) Call(ctx context.Context, fn string, args ...any) ([]Row, error) {
 	return Call(ctx, d.Pool, fn, args...)
 }
 
-// One is Call for routines that return a single row, or none.
-//
-// A routine declared RETURNS <composite> yields one row of all-NULL columns
-// when it matched nothing, rather than zero rows; that is reported as nil so
-// callers get "not found" instead of an object full of nulls.
-// One is Call for routines that return a single row, or none.
-// Returns nil if no rows matched or if row contains all NULL columns (not found).
-// Used for queries expected to return 0 or 1 rows.
+// One is Call for operations that return a single row, or none.
+// It returns nil when nothing matched, so callers get "not found".
 func (d *DB) One(ctx context.Context, fn string, args ...any) (Row, error) {
 	return One(ctx, d.Pool, fn, args...)
 }
 
-// Call executes a stored routine via the given Querier (pool or transaction).
-// Builds parameterized SQL from function name and args, executes it.
-// Converts all row values to dashboard wire format using convert().
-// Returns rows as list of Row maps with field names as keys.
+// Call looks the operation up and runs it: a plain query from queries.go, a
+// reorder from reorders, or a short multi-step routine from routines.go.
 func Call(ctx context.Context, q Querier, fn string, args ...any) ([]Row, error) {
+	if r, ok := reorders[fn]; ok {
+		return inTx(ctx, q, func(tx Querier) ([]Row, error) { return r.run(ctx, tx, args) })
+	}
+	if f, ok := steps[fn]; ok {
+		return inTx(ctx, q, func(tx Querier) ([]Row, error) { return f(ctx, tx, args) })
+	}
+	if qr, ok := queries[fn]; ok {
+		return qr.run(ctx, q, args)
+	}
+	// The public page/site payload builders are still stored functions.
 	sql, err := statement(fn, len(args))
 	if err != nil {
 		return nil, err
 	}
+	return run(ctx, q, sql, args...)
+}
+
+// One is Call for operations returning a single row or none.
+// Returns nil if no rows found or if the row is all NULL (not found).
+func One(ctx context.Context, q Querier, fn string, args ...any) (Row, error) {
+	rows, err := Call(ctx, q, fn, args...)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	row := rows[0]
+	for _, v := range row {
+		if v != nil {
+			return row, nil
+		}
+	}
+	return nil, nil
+}
+
+// run executes one statement and converts every value to the dashboard's wire format.
+func run(ctx context.Context, q Querier, sql string, args ...any) ([]Row, error) {
 	rows, err := q.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -169,23 +174,6 @@ func Call(ctx context.Context, q Querier, fn string, args ...any) ([]Row, error)
 		out = append(out, row)
 	}
 	return out, rows.Err()
-}
-
-// One is Call for routines returning a single row or none.
-// Returns nil if no rows found or if row is all-NULL (not found).
-// Errors propagate; only database errors, not "not found".
-func One(ctx context.Context, q Querier, fn string, args ...any) (Row, error) {
-	rows, err := Call(ctx, q, fn, args...)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-	row := rows[0]
-	for _, v := range row {
-		if v != nil {
-			return row, nil
-		}
-	}
-	return nil, nil
 }
 
 // Scalar returns the single value of a one-column row (or nil).

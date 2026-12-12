@@ -1,32 +1,37 @@
 # cms-backend
 
 Go (Gin) API for the SBI Securities CMS. It is the only process that talks to
-PostgreSQL, and it does so **only by calling stored routines** — there is no
-`SELECT`/`INSERT`/`UPDATE`/`DELETE` text anywhere in this codebase.
+PostgreSQL, and it does so with **plain parameterised SQL** written in Go. It no
+longer calls stored procedures or functions, with one exception noted below.
 
 ```
 browser ──► Next.js (cms-website)  ──/api/*──►  cms-backend (Gin)  ──►  PostgreSQL
-            UI + thin proxy                      auth, validation,       cms.* routines
-                                                 uploads, public API     (SECURITY DEFINER)
+            UI + thin proxy                      auth, validation,       cms schema tables
+                                                 uploads, public API
 ```
 
 ## How the database is reached
 
-`internal/db` builds exactly one shape of statement,
-`SELECT * FROM cms.<routine>($1, …)`, with every value bound. The routine name
-is checked against `^cms\.[a-z_]+$` and comes from code or from
+`internal/db` holds the SQL:
+
+- `queries.go`: one inline query per operation (list, get, create, update,
+  delete, set_active, and so on), keyed by the same names handlers always used
+  (`"cms.hero_get"`). Handlers are unchanged.
+- `routines.go`: the few operations that need several statements (reorders,
+  navigation moves, news lead, media delete, SEO files), written as short Go
+  functions inside a transaction.
+
+Every value is a bound parameter and operation names come from code or
 `internal/cms/registry.json`, never from a request.
 
-The routines already existed (`cms-website/db/migrations`). Migration
-`016_api_routine_boundary.sql` makes them the *only* door:
+**Exception:** `cms.public_page_payload` and `cms.public_site_payload` (the
+public JSON documents) are still stored functions, because they are assembled
+from several layered helper functions. They keep working through a small
+fallback in `internal/db`.
 
-- every routine in `cms` is `SECURITY DEFINER` with a pinned `search_path`;
-- `EXECUTE` is revoked from `PUBLIC` and granted to the `sbi_cms_api` role;
-- that role has `USAGE` on the schema and **no table privileges**, so even a
-  bug or SQL injection in this service cannot read or write a table directly.
-
-Reads stay functions rather than `CREATE PROCEDURE`: a PostgreSQL procedure
-cannot return a result set, and the dashboard needs rows back.
+Because the API now touches tables directly, `DATABASE_URL` must use a role
+with `SELECT/INSERT/UPDATE/DELETE` on the `cms` schema (plus `EXECUTE` for the
+two payload functions), not the old execute-only `sbi_cms_api` role.
 
 ## Run it
 
