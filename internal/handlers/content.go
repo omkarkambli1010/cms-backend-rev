@@ -20,6 +20,8 @@ import (
 // migration 018.
 
 // contentSectionID resolves the section row a request addresses.
+// contentSectionID resolves a content section by name on the specified page.
+// Returns NotFound if section doesn't exist on this page.
 func (h *Handler) contentSectionID(c *gin.Context, section string) (int64, error) {
 	row, err := h.DB.One(c.Request.Context(), "cms.section_id_for", pageOf(c), section)
 	if err != nil {
@@ -31,6 +33,8 @@ func (h *Handler) contentSectionID(c *gin.Context, section string) (int64, error
 	return toInt64(db.Scalar(row)), nil
 }
 
+// contentCollectionFor finds a collection within a content section.
+// Returns NotFound if collection key doesn't match.
 func (h *Handler) contentCollectionFor(c *gin.Context, s *cms.ContentSection) (*cms.ContentCollection, error) {
 	col := s.Collection(c.Param("collection"))
 	if col == nil {
@@ -41,6 +45,8 @@ func (h *Handler) contentCollectionFor(c *gin.Context, s *cms.ContentSection) (*
 
 /* --- the section's own block --------------------------------------------- */
 
+// contentSectionGet returns a content section's block data and available collections.
+// Returns NotFound if section doesn't exist on the page.
 func (h *Handler) contentSectionGet(c *gin.Context, s *cms.ContentSection) error {
 	row, err := h.DB.One(c.Request.Context(), "cms.content_block_get", pageOf(c), s.Key)
 	if err != nil {
@@ -67,6 +73,8 @@ func (h *Handler) contentSectionGet(c *gin.Context, s *cms.ContentSection) error
 	return nil
 }
 
+// contentSectionPut updates a content section's block fields (if it has any).
+// Validates all fields against section definition; returns NotFound if section has no block fields.
 func (h *Handler) contentSectionPut(c *gin.Context, s *cms.ContentSection) error {
 	if len(s.Block) == 0 {
 		return apierr.NotFound("Section " + s.Key + " has no fields of its own.")
@@ -89,6 +97,8 @@ func (h *Handler) contentSectionPut(c *gin.Context, s *cms.ContentSection) error
 
 /* --- collections ---------------------------------------------------------- */
 
+// contentList returns all items in a content collection, optionally filtered to active only.
+// Flattens items for dashboard display (fields at top level with metadata).
 func (h *Handler) contentList(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -110,6 +120,8 @@ func (h *Handler) contentList(c *gin.Context, s *cms.ContentSection) error {
 	return nil
 }
 
+// contentCreate creates a new item in a content collection.
+// Validates fields and assigns display_order automatically (appends to end).
 func (h *Handler) contentCreate(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -136,6 +148,8 @@ func (h *Handler) contentCreate(c *gin.Context, s *cms.ContentSection) error {
 	return nil
 }
 
+// contentReorder reorders items in a content collection by ID list.
+// Routine validates that ID list exactly matches collection's current IDs.
 func (h *Handler) contentReorder(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -168,6 +182,9 @@ func (h *Handler) contentReorder(c *gin.Context, s *cms.ContentSection) error {
 
 // ownItem loads a row and refuses it unless it belongs to the collection the
 // URL names, so /pages/about/about-values/values/12 cannot reach a leader.
+// ownItem loads a collection item and validates it belongs to the specified collection and page.
+// Returns NotFound if item doesn't exist or belongs to a different collection/section.
+// Used to prevent accessing items via incorrect URL paths.
 func (h *Handler) ownItem(c *gin.Context, s *cms.ContentSection, col *cms.ContentCollection) (db.Row, int64, error) {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -187,6 +204,8 @@ func (h *Handler) ownItem(c *gin.Context, s *cms.ContentSection, col *cms.Conten
 	return row, id, nil
 }
 
+// contentGet returns a single content item's details.
+// Validates item belongs to the specified collection before returning.
 func (h *Handler) contentGet(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -200,6 +219,8 @@ func (h *Handler) contentGet(c *gin.Context, s *cms.ContentSection) error {
 	return nil
 }
 
+// contentUpdate updates a content item with new field values.
+// Validates item belongs to specified collection and validates all fields against definition.
 func (h *Handler) contentUpdate(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -225,6 +246,9 @@ func (h *Handler) contentUpdate(c *gin.Context, s *cms.ContentSection) error {
 	return nil
 }
 
+// contentDelete deletes a content item.
+// Validates item belongs to specified collection before deletion.
+// Returns NotFound if item no longer exists when delete is processed.
 func (h *Handler) contentDelete(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {
@@ -245,6 +269,8 @@ func (h *Handler) contentDelete(c *gin.Context, s *cms.ContentSection) error {
 	return nil
 }
 
+// contentSetActive toggles a content item's active/inactive status (publication control).
+// Validates item belongs to specified collection before updating.
 func (h *Handler) contentSetActive(c *gin.Context, s *cms.ContentSection) error {
 	col, err := h.contentCollectionFor(c, s)
 	if err != nil {

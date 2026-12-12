@@ -27,6 +27,10 @@ type Config struct {
 	DevBypassAuth    bool
 }
 
+// loadEnvFile reads environment variables from a .env file if it exists.
+// Parses KEY=VALUE pairs, supports quoted values with single or double quotes.
+// Only sets environment variables that are not already set (actual env vars take precedence).
+// Silently ignores file not found, comments (lines starting with #), and empty lines.
 func loadEnvFile(path string) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -55,6 +59,9 @@ func loadEnvFile(path string) {
 	}
 }
 
+// intEnv parses an environment variable as a 64-bit integer.
+// Returns fallback value if variable is not set, is not a valid integer, or is not positive.
+// Used to parse database pool size, timeouts, and other numeric configuration.
 func intEnv(key string, fallback int64) int64 {
 	if v, err := strconv.ParseInt(strings.TrimSpace(os.Getenv(key)), 10, 64); err == nil && v > 0 {
 		return v
@@ -64,6 +71,11 @@ func intEnv(key string, fallback int64) int64 {
 
 // Load builds the configuration and refuses to start when something the
 // service cannot run safely without is missing.
+// Load reads configuration from environment variables and .env file.
+// Loads .env file first (if present), then applies environment variables which take precedence.
+// Validates required fields (DATABASE_URL, CMS_SESSION_SECRET must be at least 32 chars).
+// Returns error if required configuration is missing.
+// Sets reasonable defaults: address=127.0.0.1:8080, media dir="../cms-website/public/uploads".
 func Load() (*Config, error) {
 	loadEnvFile(".env")
 

@@ -15,6 +15,15 @@ import (
 	"cms-backend/internal/server"
 )
 
+// main initializes and starts the CMS backend HTTP server.
+// It performs the following operations:
+// 1. Loads configuration from environment variables and .env file
+// 2. Sets up signal handling for graceful shutdown (SIGINT, SIGTERM)
+// 3. Establishes PostgreSQL database connection pool with lazy connection
+// 4. Creates and configures the HTTP server with Gin router
+// 5. Starts the server in a goroutine and waits for shutdown signal
+// 6. Performs graceful shutdown with 10-second timeout when signal received
+// If configuration or database connection fails, the application exits immediately.
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

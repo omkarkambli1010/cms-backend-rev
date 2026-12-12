@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CMS Backend - Database Schema Documentation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+        }
+
+        header {
+            border-bottom: 3px solid #0066cc;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            color: #0066cc;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .header-info {
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        h2 {
+            color: #0066cc;
+            margin-top: 40px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #0066cc;
+        }
+
+        h3 {
+            color: #333;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            background: #f0f0f0;
+            padding: 10px 15px;
+            border-left: 4px solid #0066cc;
+        }
+
+        .table-wrapper {
+            margin-bottom: 30px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        thead {
+            background: #0066cc;
+            color: white;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border: 1px solid #ddd;
+        }
+
+        thead th {
+            font-weight: 600;
+            border-color: #004fa3;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        tbody tr:hover {
+            background: #f0f7ff;
+        }
+
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .description {
+            font-size: 0.95em;
+            color: #555;
+        }
+
+        .section-overview {
+            background: #e8f4f8;
+            border-left: 4px solid #0066cc;
+            padding: 15px;
+            margin-bottom: 25px;
+            border-radius: 4px;
+        }
+
+        .erd-box {
+            background: #f9f9f9;
+            border: 2px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+
+        .erd-diagram {
+            background: white;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 15px 0;
+            overflow-x: auto;
+        }
+
+        .table-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .table-item {
+            background: #f0f7ff;
+            border: 1px solid #0066cc;
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-weight: 500;
+            color: #0066cc;
+        }
+
+        .key-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .info-box {
+            background: #f0f7ff;
+            border: 1px solid #0066cc;
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        .info-box h4 {
+            color: #0066cc;
+            margin-bottom: 10px;
+        }
+
+        .info-box p {
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .toc {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 30px;
+        }
+
+        .toc h3 {
+            margin-top: 0;
+        }
+
+        .toc ul {
+            list-style: none;
+            padding-left: 20px;
+        }
+
+        .toc li {
+            margin: 8px 0;
+        }
+
+        .toc a {
+            color: #0066cc;
+            text-decoration: none;
+        }
+
+        .toc a:hover {
+            text-decoration: underline;
+        }
+
+        .relationship-diagram {
+            background: #fff;
+            border: 2px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+
+        .rel-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f0f7ff;
+            border-left: 3px solid #0066cc;
+            border-radius: 3px;
+        }
+
+        .primary-key { background-color: #fff3cd; }
+        .foreign-key { background-color: #d1ecf1; }
+        .unique-key { background-color: #d4edda; }
+
+        @media print {
+            body { background: white; }
+            .container { padding: 0; }
+            page-break-after: always;
+        }
+
+        .footer {
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #999;
+            font-size: 0.9em;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 CMS Backend - Database Schema Documentation</h1>
+            <div class="header-info">
+                <p><strong>Project:</strong> SBI CMS Backend</p>
+                <p><strong>Database:</strong> PostgreSQL</p>
+                <p><strong>Schema Namespace:</strong> cms.*</p>
+                <p><strong>Documentation Date:</strong> January 15, 2024</p>
+            </div>
+        </header>
+
+        <div class="toc">
+            <h3>📋 Table of Contents</h3>
+            <ul>
+                <li><a href="#overview">System Overview</a></li>
+                <li><a href="#architecture">Database Architecture</a></li>
+                <li><a href="#core-tables">Core Tables</a></li>
+                <li><a href="#admin-system">Admin System</a></li>
+                <li><a href="#content-management">Content Management</a></li>
+                <li><a href="#media">Media Management</a></li>
+                <li><a href="#navigation">Navigation System</a></li>
+                <li><a href="#seo">SEO Management</a></li>
+                <li><a href="#relationships">Table Relationships</a></li>
+                <li><a href="#queries">Key Stored Procedures</a></li>
+            </ul>
+        </div>
+
+        <section id="overview">
+            <h2>🏢 System Overview</h2>
+            <div class="section-overview">
+                <p><strong>Purpose:</strong> CMS Backend manages content for a corporate website with multiple pages, sections, and collections. It provides a complete content management solution with admin controls, media management, navigation, and SEO optimization.</p>
+            </div>
+
+            <h3>Key Features</h3>
+            <div class="key-info">
+                <div class="info-box">
+                    <h4>Multi-Page Support</h4>
+                    <p>Home, About, Leadership, Sector pages with independent content sections</p>
+                </div>
+                <div class="info-box">
+                    <h4>Hierarchical Content</h4>
+                    <p>Sections contain Collections which can contain nested Items</p>
+                </div>
+                <div class="info-box">
+                    <h4>Media Library</h4>
+                    <p>Centralized media management with usage tracking and versioning</p>
+                </div>
+                <div class="info-box">
+                    <h4>Navigation Trees</h4>
+                    <p>Multi-level menu hierarchy with custom icons and configuration</p>
+                </div>
+                <div class="info-box">
+                    <h4>SEO Optimization</h4>
+                    <p>Per-page metadata for search engine optimization</p>
+                </div>
+                <div class="info-box">
+                    <h4>Admin Control</h4>
+                    <p>User authentication, session management, and role-based access</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="architecture">
+            <h2>🏗️ Database Architecture</h2>
+
+            <h3>Schema Layers</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Layer</th>
+                        <th>Purpose</th>
+                        <th>Key Tables</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Admin System</strong></td>
+                        <td>User authentication and authorization</td>
+                        <td>admin_users, admin_sessions, admin_roles</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Pages</strong></td>
+                        <td>Define published pages and their metadata</td>
+                        <td>pages, page_meta</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Sections</strong></td>
+                        <td>Group related content areas on pages</td>
+                        <td>sections, section_configs</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Collections</strong></td>
+                        <td>Manage groups of similar items</td>
+                        <td>collection_items, collection_configs</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Media</strong></td>
+                        <td>Store and manage uploaded files</td>
+                        <td>media_files, media_versions, media_usage</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Navigation</strong></td>
+                        <td>Site menu structure and links</td>
+                        <td>nav_menus, nav_items</td>
+                    </tr>
+                    <tr>
+                        <td><strong>SEO</strong></td>
+                        <td>Search engine optimization metadata</td>
+                        <td>seo_pages, seo_metadata</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Content</strong></td>
+                        <td>Flexible content blocks (About, Leadership, etc)</td>
+                        <td>content_pages, content_sections, content_items</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Data Flow</h3>
+            <div class="erd-diagram">
+                <pre>
+┌─────────────────────────────────────────────────────────────────┐
+│                      Admin Dashboard                             │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                 HTTP API (Gin Router)                            │
+│  POST /auth/login  →  Admin Sessions                            │
+│  GET  /admin/*     →  Content Management                        │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│          Stored Procedures (cms.* namespace)                     │
+│  - admin_user_* : User auth & session management                │
+│  - section_*    : Section CRUD operations                       │
+│  - collection_* : Collection item management                    │
+│  - media_*      : File upload & storage                         │
+│  - nav_*        : Navigation menu operations                    │
+│  - seo_*        : SEO metadata management                       │
+│  - content_*    : Dynamic content blocks                        │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│          PostgreSQL Database                                     │
+│  Tables, Indexes, Triggers, Constraints                         │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│          Public API & Website                                    │
+│  GET /public/pages/:slug                                        │
+│  GET /public/site                                               │
+└─────────────────────────────────────────────────────────────────┘
+                </pre>
+            </div>
+        </section>
+
+        <section id="core-tables">
+            <h2>🗂️ Core Tables</h2>
+
+            <h3>Pages Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique page identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>slug</strong></td>
+                            <td>TEXT</td>
+                            <td>UNIQUE, NOT NULL</td>
+                            <td>URL-friendly page identifier (home, about, leadership, sector)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>title</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Page display title</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_published</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether page is visible to public</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Record creation timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>updated_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Last update timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Sections Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique section identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>page_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK pages.id</td>
+                            <td>Reference to parent page</td>
+                        </tr>
+                        <tr>
+                            <td><strong>key</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Section identifier (hero, features, cta, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>label</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Display name for admin dashboard</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether section is displayed on page</td>
+                        </tr>
+                        <tr>
+                            <td><strong>display_order</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Sort order on page</td>
+                        </tr>
+                        <tr>
+                            <td><strong>config</strong></td>
+                            <td>JSONB</td>
+                            <td></td>
+                            <td>Section configuration as JSON</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Collection Items Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique item identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>section_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK sections.id</td>
+                            <td>Reference to parent section</td>
+                        </tr>
+                        <tr>
+                            <td><strong>collection_key</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Collection identifier (slides, features, team, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>item_key</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Unique key for item within collection</td>
+                        </tr>
+                        <tr>
+                            <td><strong>parent_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK collection_items.id</td>
+                            <td>For nested items (self-referencing)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>data</strong></td>
+                            <td>JSONB</td>
+                            <td>NOT NULL</td>
+                            <td>Item content as JSON (fields validated against schema)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether item is displayed</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_lead</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT FALSE</td>
+                            <td>Mark as featured/lead item</td>
+                        </tr>
+                        <tr>
+                            <td><strong>display_order</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Sort order within collection</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Creation timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>updated_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Last update timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="admin-system">
+            <h2>👨‍💼 Admin System</h2>
+
+            <h3>Admin Users Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique user identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>username</strong></td>
+                            <td>TEXT</td>
+                            <td class="unique-key">UNIQUE, NOT NULL</td>
+                            <td>Login username (digits only, 4-20 chars)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>full_name</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>User's full name</td>
+                        </tr>
+                        <tr>
+                            <td><strong>password_hash</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Hashed password (256 chars)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>password_salt</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Password salt (32 chars)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>role</strong></td>
+                            <td>ENUM</td>
+                            <td>DEFAULT 'editor'</td>
+                            <td>User role: 'admin' or 'editor'</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether user can log in</td>
+                        </tr>
+                        <tr>
+                            <td><strong>last_login_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td></td>
+                            <td>Last successful login timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Account creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Admin Sessions Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>TEXT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Session token (UUID)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>admin_user_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK admin_users.id</td>
+                            <td>Reference to logged-in user</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Session creation timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>expires_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>NOT NULL</td>
+                            <td>Session expiration timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="media">
+            <h2>📸 Media Management</h2>
+
+            <h3>Media Files Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique media file identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>filename</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Original file name</td>
+                        </tr>
+                        <tr>
+                            <td><strong>storage_path</strong></td>
+                            <td>TEXT</td>
+                            <td>UNIQUE, NOT NULL</td>
+                            <td>Path to file in storage system</td>
+                        </tr>
+                        <tr>
+                            <td><strong>mime_type</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>File MIME type (image/jpeg, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>file_size</strong></td>
+                            <td>BIGINT</td>
+                            <td>NOT NULL</td>
+                            <td>File size in bytes</td>
+                        </tr>
+                        <tr>
+                            <td><strong>folder</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Organization folder (hero, about, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>description</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>File description/alt text</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether file is available</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Upload timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>updated_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Last update timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Media Usage Table (Tracking)</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique usage record identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>media_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK media_files.id</td>
+                            <td>Reference to media file</td>
+                        </tr>
+                        <tr>
+                            <td><strong>used_in_section</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Section where media is used</td>
+                        </tr>
+                        <tr>
+                            <td><strong>used_in_collection</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Collection where media is used</td>
+                        </tr>
+                        <tr>
+                            <td><strong>item_id</strong></td>
+                            <td>BIGINT</td>
+                            <td></td>
+                            <td>Collection item ID (if applicable)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>usage_count</strong></td>
+                            <td>INTEGER</td>
+                            <td>DEFAULT 1</td>
+                            <td>Number of times used in that location</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="navigation">
+            <h2>🧭 Navigation System</h2>
+
+            <h3>Navigation Menus Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique menu identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>key</strong></td>
+                            <td>TEXT</td>
+                            <td class="unique-key">UNIQUE, NOT NULL</td>
+                            <td>Menu key identifier (main, footer, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>label</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Display label for menu</td>
+                        </tr>
+                        <tr>
+                            <td><strong>description</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Menu description for admin</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Navigation Items Table (Hierarchical)</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique nav item identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>menu_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK nav_menus.id</td>
+                            <td>Reference to parent menu</td>
+                        </tr>
+                        <tr>
+                            <td><strong>parent_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK nav_items.id</td>
+                            <td>For nested items (self-referencing, nullable)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>label</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Display text for menu item</td>
+                        </tr>
+                        <tr>
+                            <td><strong>href</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Link URL or anchor</td>
+                        </tr>
+                        <tr>
+                            <td><strong>icon_media_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK media_files.id</td>
+                            <td>Optional icon for menu item</td>
+                        </tr>
+                        <tr>
+                            <td><strong>opens_in_new_tab</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT FALSE</td>
+                            <td>Whether link opens in new tab</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether item is displayed</td>
+                        </tr>
+                        <tr>
+                            <td><strong>display_order</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Sort order within level</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="seo">
+            <h2>🔍 SEO Management</h2>
+
+            <h3>SEO Pages Table</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique SEO record identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>slug</strong></td>
+                            <td>TEXT</td>
+                            <td class="unique-key">UNIQUE, NOT NULL</td>
+                            <td>Page slug for SEO (home, about, etc)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>page_title</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>HTML title tag content (50-60 chars)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>meta_description</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>HTML meta description (150-160 chars)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>keywords</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Comma-separated SEO keywords</td>
+                        </tr>
+                        <tr>
+                            <td><strong>og_image</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Open Graph image URL for social sharing</td>
+                        </tr>
+                        <tr>
+                            <td><strong>canonical_url</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Canonical URL to prevent duplicate content</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Creation timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>updated_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Last update timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="content-management">
+            <h2>📝 Content Management (Flexible Content Pages)</h2>
+
+            <h3>Content Pages Table</h3>
+            <p>Stores structured pages with dynamic content (About, Leadership, etc)</p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique content page identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>slug</strong></td>
+                            <td>TEXT</td>
+                            <td class="unique-key">UNIQUE, NOT NULL</td>
+                            <td>Page slug (about, leadership, sector)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>title</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Page title</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_published</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT FALSE</td>
+                            <td>Whether page is publicly visible</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Content Sections Table</h3>
+            <p>Sections within content pages (e.g., Overview, Team, History in About page)</p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique content section identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>page_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK content_pages.id</td>
+                            <td>Reference to parent content page</td>
+                        </tr>
+                        <tr>
+                            <td><strong>key</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Section identifier (overview, team, history)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>data</strong></td>
+                            <td>JSONB</td>
+                            <td></td>
+                            <td>Section-level data as JSON</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Content Items Table</h3>
+            <p>Individual items within content sections (e.g., Team members, Locations)</p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="primary-key">PRIMARY KEY</td>
+                            <td>Unique content item identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>section_id</strong></td>
+                            <td>BIGINT</td>
+                            <td class="foreign-key">FK content_sections.id</td>
+                            <td>Reference to parent content section</td>
+                        </tr>
+                        <tr>
+                            <td><strong>collection_key</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL</td>
+                            <td>Collection identifier (team, locations)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>item_key</strong></td>
+                            <td>TEXT</td>
+                            <td></td>
+                            <td>Unique item key</td>
+                        </tr>
+                        <tr>
+                            <td><strong>data</strong></td>
+                            <td>JSONB</td>
+                            <td>NOT NULL</td>
+                            <td>Item content data as JSON</td>
+                        </tr>
+                        <tr>
+                            <td><strong>is_active</strong></td>
+                            <td>BOOLEAN</td>
+                            <td>DEFAULT TRUE</td>
+                            <td>Whether item is displayed</td>
+                        </tr>
+                        <tr>
+                            <td><strong>display_order</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Sort order within collection</td>
+                        </tr>
+                        <tr>
+                            <td><strong>created_at</strong></td>
+                            <td>TIMESTAMP</td>
+                            <td>DEFAULT NOW()</td>
+                            <td>Creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="relationships">
+            <h2>🔗 Table Relationships</h2>
+
+            <h3>Entity Relationship Diagram</h3>
+            <div class="relationship-diagram">
+                <div class="rel-item">
+                    <strong>admin_users</strong><br>
+                    ↓ (1:N)<br>
+                    admin_sessions
+                </div>
+
+                <div class="rel-item">
+                    <strong>pages</strong><br>
+                    ↓ (1:N)<br>
+                    sections
+                </div>
+
+                <div class="rel-item">
+                    <strong>sections</strong><br>
+                    ↓ (1:N)<br>
+                    collection_items (items in home page sections)
+                </div>
+
+                <div class="rel-item">
+                    <strong>collection_items</strong><br>
+                    ↓ (self-referencing 1:N)<br>
+                    collection_items (parent_id for nested items)
+                </div>
+
+                <div class="rel-item">
+                    <strong>media_files</strong><br>
+                    ↓ (1:N)<br>
+                    media_usage (tracks where media is used)
+                </div>
+
+                <div class="rel-item">
+                    <strong>nav_menus</strong><br>
+                    ↓ (1:N)<br>
+                    nav_items
+                </div>
+
+                <div class="rel-item">
+                    <strong>nav_items</strong><br>
+                    ↓ (self-referencing 1:N via parent_id)<br>
+                    nav_items (hierarchical menu structure)
+                </div>
+
+                <div class="rel-item">
+                    <strong>nav_items</strong><br>
+                    ↓ (N:1 to media_files)<br>
+                    media_files (optional icon icons)
+                </div>
+
+                <div class="rel-item">
+                    <strong>content_pages</strong><br>
+                    ↓ (1:N)<br>
+                    content_sections
+                </div>
+
+                <div class="rel-item">
+                    <strong>content_sections</strong><br>
+                    ↓ (1:N)<br>
+                    content_items
+                </div>
+            </div>
+        </section>
+
+        <section id="queries">
+            <h2>⚙️ Key Stored Procedures</h2>
+
+            <h3>Authentication Procedures</h3>
+            <div class="section-overview">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><code>cms.admin_user_get_by_username(username)</code></td>
+                            <td>Get user by username for login</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.admin_user_touch_login(user_id)</code></td>
+                            <td>Update last_login_at timestamp</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.admin_session_create(user_id, expires_at)</code></td>
+                            <td>Create new session record</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.admin_session_validate(session_id)</code></td>
+                            <td>Validate session token and get user</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Content Management Procedures</h3>
+            <div class="section-overview">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><code>cms.section_id_for(page, section)</code></td>
+                            <td>Get section ID by page and section key</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.collection_list(section_id, collection, active_only)</code></td>
+                            <td>List collection items with optional active filter</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.collection_item_create(section_id, collection, key, data, order)</code></td>
+                            <td>Create new collection item</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.collection_item_update(id, data)</code></td>
+                            <td>Update collection item data</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.collection_item_delete(id)</code></td>
+                            <td>Delete collection item</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.collection_item_reorder(section_id, collection, ids, parent)</code></td>
+                            <td>Reorder items in collection</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Media Management Procedures</h3>
+            <div class="section-overview">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><code>cms.media_list(search, folder, active, limit, offset)</code></td>
+                            <td>List media files with pagination and filters</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.media_upload(filename, storage_path, mime_type, size)</code></td>
+                            <td>Register uploaded file in database</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.media_get(id)</code></td>
+                            <td>Get media file details</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.media_update(id, filename, folder, description)</code></td>
+                            <td>Update media metadata</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.media_delete(id)</code></td>
+                            <td>Delete media file (checks usage)</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.media_usage(id)</code></td>
+                            <td>Get where media is used in content</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Navigation Procedures</h3>
+            <div class="section-overview">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><code>cms.nav_menu_list()</code></td>
+                            <td>List all available navigation menus</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_list(menu_key, active_only)</code></td>
+                            <td>List items in menu (flat with parent_id)</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_create(menu_key, label, href, parent, icon, new_tab)</code></td>
+                            <td>Create navigation item</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_get(id)</code></td>
+                            <td>Get navigation item details</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_update(id, label, href, ...)</code></td>
+                            <td>Update navigation item</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_delete(id)</code></td>
+                            <td>Delete navigation item</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.nav_item_reorder(menu_key, ids, parent)</code></td>
+                            <td>Reorder nav items at specific hierarchy level</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>SEO Procedures</h3>
+            <div class="section-overview">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><code>cms.seo_get(slug)</code></td>
+                            <td>Get SEO metadata for page</td>
+                        </tr>
+                        <tr>
+                            <td><code>cms.seo_put(slug, title, description, keywords, og_image, canonical)</code></td>
+                            <td>Update SEO metadata</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section>
+            <h2>📋 Data Type Reference</h2>
+
+            <h3>Column Types Used</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>PostgreSQL Type</th>
+                        <th>Go Type</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>BIGINT</code></td>
+                        <td><code>int64</code></td>
+                        <td>IDs, counters (sent as string to frontend)</td>
+                    </tr>
+                    <tr>
+                        <td><code>TEXT</code></td>
+                        <td><code>string</code></td>
+                        <td>Strings with no size limit</td>
+                    </tr>
+                    <tr>
+                        <td><code>INTEGER</code></td>
+                        <td><code>int</code></td>
+                        <td>Display order, counts under 2 billion</td>
+                    </tr>
+                    <tr>
+                        <td><code>BOOLEAN</code></td>
+                        <td><code>bool</code></td>
+                        <td>Flags like is_active, is_published</td>
+                    </tr>
+                    <tr>
+                        <td><code>TIMESTAMP</code></td>
+                        <td><code>time.Time</code></td>
+                        <td>Datetime with timezone (stored as UTC)</td>
+                    </tr>
+                    <tr>
+                        <td><code>JSONB</code></td>
+                        <td><code>map[string]any</code></td>
+                        <td>Flexible structured data (content, config)</td>
+                    </tr>
+                    <tr>
+                        <td><code>ENUM</code></td>
+                        <td><code>string</code></td>
+                        <td>Fixed set of values (roles: admin, editor)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>🔐 Security & Constraints</h2>
+
+            <div class="key-info">
+                <div class="info-box">
+                    <h4>Authentication</h4>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Passwords hashed with salt</li>
+                        <li>Session tokens for HTTP-only cookies</li>
+                        <li>Rate limiting on login attempts</li>
+                    </ul>
+                </div>
+                <div class="info-box">
+                    <h4>Data Validation</h4>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Collection items validated against schema</li>
+                        <li>Field types enforced via JSON schema</li>
+                        <li>Required fields enforced at handler level</li>
+                    </ul>
+                </div>
+                <div class="info-box">
+                    <h4>Referential Integrity</h4>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Foreign key constraints prevent orphaned records</li>
+                        <li>Cascade delete for dependent records</li>
+                        <li>Media usage tracking prevents accidental deletion</li>
+                    </ul>
+                </div>
+                <div class="info-box">
+                    <h4>Concurrency</h4>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>updated_at timestamps for optimistic locking</li>
+                        <li>Transaction support via pgx</li>
+                        <li>Connection pooling for performance</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <h2>📊 Performance Considerations</h2>
+
+            <h3>Indexes (Recommended)</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Table</th>
+                            <th>Columns</th>
+                            <th>Type</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>admin_users</td>
+                            <td>username</td>
+                            <td>UNIQUE</td>
+                            <td>Fast login lookup</td>
+                        </tr>
+                        <tr>
+                            <td>sections</td>
+                            <td>(page_id, key)</td>
+                            <td>COMPOSITE</td>
+                            <td>Quick section lookup by page</td>
+                        </tr>
+                        <tr>
+                            <td>collection_items</td>
+                            <td>(section_id, collection_key)</td>
+                            <td>COMPOSITE</td>
+                            <td>Fast collection queries</td>
+                        </tr>
+                        <tr>
+                            <td>media_files</td>
+                            <td>folder, is_active</td>
+                            <td>BTREE</td>
+                            <td>Filter and search performance</td>
+                        </tr>
+                        <tr>
+                            <td>nav_items</td>
+                            <td>(menu_id, parent_id)</td>
+                            <td>COMPOSITE</td>
+                            <td>Hierarchy traversal</td>
+                        </tr>
+                        <tr>
+                            <td>seo_pages</td>
+                            <td>slug</td>
+                            <td>UNIQUE</td>
+                            <td>Fast SEO lookup</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Query Optimization Tips</h3>
+            <ul style="margin-left: 30px; line-height: 2;">
+                <li>Use <code>EXPLAIN ANALYZE</code> for query plans</li>
+                <li>JSONB columns are indexed by default for key/value searches</li>
+                <li>Collection_items table can grow large; consider archiving old items</li>
+                <li>Media_files storage_path index prevents duplicate uploads</li>
+                <li>Nav_items parent_id index enables fast tree traversal</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>🔄 Data Flow Examples</h2>
+
+            <h3>Creating a Slide in Home Hero Section</h3>
+            <pre style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;">
+1. POST /api/admin/home/hero/slides
+2. Handler validates request body
+3. Calls cms.section_id_for("home", "hero") → section_id = 42
+4. Calls cms.collection_item_create(
+     section_id: 42,
+     collection_key: "slides",
+     item_key: null,
+     data: {title: "...", image: "...", ...},
+     display_order: null (appends to end)
+   )
+5. Stored procedure:
+   - Validates data against schema
+   - Inserts into collection_items table
+   - Returns newly created item with auto-assigned id
+6. Response: 201 Created with item details
+            </pre>
+
+            <h3>Updating Navigation Menu Order</h3>
+            <pre style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;">
+1. POST /api/admin/navigation/main/reorder
+2. Request body: {ids: [2, 1, 3]}
+3. Handler calls cms.nav_item_reorder("main", [2,1,3], null)
+4. Stored procedure:
+   - Updates display_order for each id: 2→1, 1→2, 3→3
+   - Returns updated items sorted by display_order
+5. Response: Updated display_order values
+            </pre>
+
+            <h3>Getting Media Usage</h3>
+            <pre style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;">
+1. GET /api/admin/media/15
+2. Handler calls:
+   - cms.media_get(15) → Returns file details
+   - cms.media_usage(15) → Returns array of locations
+3. Response includes:
+   - asset: {id, name, url, size, ...}
+   - usage: [{section, collection, count}, ...]
+            </pre>
+        </section>
+
+        <div class="footer">
+            <p>CMS Backend Database Schema Documentation</p>
+            <p>Generated for SBI CMS Backend Project</p>
+            <p>Last Updated: January 15, 2024</p>
+        </div>
+    </div>
+
+    <script>
+        // Print-friendly styles
+        if (window.location.search.includes('print')) {
+            window.print();
+        }
+    </script>
+</body>
+</html>

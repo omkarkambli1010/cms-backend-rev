@@ -32,6 +32,9 @@ type Handler struct {
 // maxJSONBytes bounds a request body. Every JSON payload here is a form.
 const maxJSONBytes = 1 << 20
 
+// readJSON parses the request body as JSON and returns a map of key-value pairs.
+// Enforces a maximum request body size of 1MB to prevent resource exhaustion.
+// Returns validation error if body is not valid JSON or is not a JSON object.
 func readJSON(c *gin.Context) (map[string]any, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBytes)
 	data, err := io.ReadAll(c.Request.Body)
@@ -49,6 +52,9 @@ func readJSON(c *gin.Context) (map[string]any, error) {
 }
 
 // pathID guards ids taken from the URL the same way body ids are guarded.
+// pathID extracts and validates an integer ID from the URL path parameter.
+// Ensures the ID is positive and returns a validation error if parsing fails.
+// Used throughout handlers to safely extract resource IDs from routes.
 func pathID(c *gin.Context, name string) (int64, error) {
 	id, err := strconv.ParseInt(c.Param(name), 10, 64)
 	if err != nil || id <= 0 {
@@ -57,6 +63,9 @@ func pathID(c *gin.Context, name string) (int64, error) {
 	return id, nil
 }
 
+// toInt64 converts any value to int64 by parsing its string representation.
+// Returns 0 if conversion fails, without reporting the error.
+// Used as a helper for type conversion from database rows which contain generic any values.
 func toInt64(v any) int64 {
 	n, _ := strconv.ParseInt(fmt.Sprint(v), 10, 64)
 	return n
@@ -65,6 +74,9 @@ func toInt64(v any) int64 {
 // handle adapts a function returning an error to a gin handler, so every
 // failure lands in apierr.Fail.
 
+// collectionFor retrieves the collection definition from the request URL parameters.
+// Validates that the section and collection combination exists in the registry.
+// Returns NotFound error if the collection is not defined.
 func collectionFor(c *gin.Context) (*cms.CollectionDef, error) {
 	section, collection := c.Param("section"), c.Param("collection")
 	def := cms.ResolveCollection(section, collection)
@@ -77,6 +89,9 @@ func collectionFor(c *gin.Context) (*cms.CollectionDef, error) {
 // pageOf is the page a request addresses. The /admin/pages/:page routes carry
 // it in the path; the older /admin/home routes are the same handlers with the
 // page fixed, so neither has to know about the other.
+// pageOf extracts the page from the request URL path parameter.
+// If the page parameter is not present (older /admin/home routes), defaults to "home".
+// Used to support both specific page routes and legacy home-only routes.
 func pageOf(c *gin.Context) string {
 	if p := c.Param("page"); p != "" {
 		return p
@@ -84,6 +99,9 @@ func pageOf(c *gin.Context) string {
 	return "home"
 }
 
+// fn constructs the database function name for a given collection and operation verb.
+// Pattern: "cms." + FnPrefix + "_" + verb (e.g., "cms.hero_list")
+// Used to dynamically call appropriate stored procedures for CRUD operations.
 func fn(def *cms.CollectionDef, verb string) string {
 	return "cms." + def.FnPrefix + "_" + verb
 }
@@ -94,6 +112,10 @@ func fn(def *cms.CollectionDef, verb string) string {
 // another fold. The nested kinds take an id from the query string, because
 // only the caller knows which tab is open; the foreign key keeps them honest,
 // and every caller is an authenticated user.
+// resolveParentID determines the parent resource ID for nested collections.
+// Handles three parent types: "none" (no parent), "section" (derived from URL),
+// and other types (passed via query parameter ?parent=<id>).
+// Returns NotFound if the section doesn't exist on the specified page.
 func (h *Handler) resolveParentID(c *gin.Context, def *cms.CollectionDef) (any, error) {
 	switch def.Parent {
 	case "none":
@@ -131,6 +153,11 @@ func (h *Handler) resolveParentID(c *gin.Context, def *cms.CollectionDef) (any, 
 
 /* --- auth ----------------------------------------------------------------- */
 
+// Login authenticates a user with username and password credentials.
+// Implements rate limiting per IP+username combination to prevent brute force attacks.
+// Returns consistent error messages for security (doesn't distinguish between bad username or password).
+// Creates a session cookie on successful authentication.
+// Username must be digits only and 4-20 characters; password max 200 characters.
 func (h *Handler) Login(c *gin.Context) error {
 	body, err := readJSON(c)
 	if err != nil {
@@ -195,6 +222,8 @@ func (h *Handler) Login(c *gin.Context) error {
 	return nil
 }
 
+// Logout destroys the user's session and clears the session cookie.
+// Called when user clicks "Sign Out"; best-effort if session revocation fails in database.
 func (h *Handler) Logout(c *gin.Context) error {
 	h.Auth.DestroySession(c)
 	apierr.OK(c, gin.H{"signedOut": true})
@@ -203,6 +232,10 @@ func (h *Handler) Logout(c *gin.Context) error {
 
 // Me tells the Next.js server-rendered screens who is signed in. A signed-out
 // caller is a normal answer here, not an error: the layout redirects on it.
+// Me returns the current authenticated user info or null if not signed in.
+// Called by Next.js server-rendered pages to determine authentication status.
+// Returns database error as "not signed in" rather than 500 so dashboard can render its error state.
+// Returns "bypassed: true" when development auth bypass is enabled.
 func (h *Handler) Me(c *gin.Context) error {
 	u, err := h.Auth.Resolve(c.Request.Context(), c)
 	if err != nil {
@@ -221,6 +254,9 @@ func (h *Handler) Me(c *gin.Context) error {
 
 /* --- overview ------------------------------------------------------------- */
 
+// Overview returns dashboard statistics including user info, database health, and content counts.
+// Database health check is performed first; if unavailable, counts are omitted but request succeeds.
+// Returns healthy: false and empty counts array if database is unreachable.
 func (h *Handler) Overview(c *gin.Context) error {
 	user := auth.UserFrom(c)
 

@@ -13,6 +13,8 @@ import (
 
 /* --- navigation ----------------------------------------------------------- */
 
+// NavMenus returns list of all available navigation menus.
+// Each menu has id, key, label, and description for the dashboard.
 func (h *Handler) NavMenus(c *gin.Context) error {
 	rows, err := h.DB.Call(c.Request.Context(), "cms.nav_menu_list")
 	if err != nil {
@@ -34,6 +36,9 @@ func (h *Handler) NavList(c *gin.Context) error {
 	return nil
 }
 
+// NavCreate creates a new navigation item in the specified menu.
+// Parent_id and icon_media_id are optional; defaults to "#" for href if not provided.
+// Returns 201 Created on success.
 func (h *Handler) NavCreate(c *gin.Context) error {
 	body, err := readJSON(c)
 	if err != nil {
@@ -59,6 +64,9 @@ func (h *Handler) NavCreate(c *gin.Context) error {
 	return nil
 }
 
+// NavReorder reorders navigation items at a specific level.
+// Without ?parent parameter, reorders top-level items (NULL default).
+// Routine validates that ID list exactly matches level's current IDs.
 func (h *Handler) NavReorder(c *gin.Context) error {
 	// Ordering is per level. Without ?parent the call means the top level,
 	// which is what the routine's NULL default already says.
@@ -87,6 +95,7 @@ func (h *Handler) NavReorder(c *gin.Context) error {
 	return nil
 }
 
+// NavGet returns a single navigation item's details.
 func (h *Handler) NavGet(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -103,6 +112,8 @@ func (h *Handler) NavGet(c *gin.Context) error {
 	return nil
 }
 
+// NavUpdate updates navigation item label, href, icon, and new-tab setting.
+// Does not change parent (use NavMove for that).
 func (h *Handler) NavUpdate(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -131,6 +142,7 @@ func (h *Handler) NavUpdate(c *gin.Context) error {
 	return nil
 }
 
+// NavDelete deletes a navigation item and its children (cascading delete on parent_id).
 func (h *Handler) NavDelete(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -148,6 +160,7 @@ func (h *Handler) NavDelete(c *gin.Context) error {
 	return nil
 }
 
+// NavSetActive toggles a navigation item's active/inactive status (publication control).
 func (h *Handler) NavSetActive(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -174,6 +187,9 @@ func (h *Handler) NavSetActive(c *gin.Context) error {
 // routine is: parent_id null is a real value meaning "top level", so a body
 // that omitted it could not be told apart from one asking to promote the
 // link. The routine refuses a cycle, a different menu, or self-parenting.
+// NavMove re-parents a navigation item to a different parent (changes hierarchy).
+// Routine validates against cycles, different menus, and self-parenting.
+// Separate route because parent_id=null means "top level", not "unchanged".
 func (h *Handler) NavMove(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -198,6 +214,8 @@ func (h *Handler) NavMove(c *gin.Context) error {
 
 /* --- SEO and settings ----------------------------------------------------- */
 
+// SEOGet returns SEO metadata for a page slug.
+// Returns NotFound if page slug doesn't exist or hasn't been seeded.
 func (h *Handler) SEOGet(c *gin.Context) error {
 	slug := c.Param("slug")
 	row, err := h.DB.One(c.Request.Context(), "cms.seo_get_by_page", slug)
@@ -211,6 +229,8 @@ func (h *Handler) SEOGet(c *gin.Context) error {
 	return nil
 }
 
+// SEOPut updates page SEO metadata: title, description, keywords, og images, canonical URL, robots directives.
+// Returns NotFound if page slug doesn't exist (no auto-creation of metadata for undefined pages).
 func (h *Handler) SEOPut(c *gin.Context) error {
 	body, err := readJSON(c)
 	if err != nil {
@@ -242,6 +262,8 @@ func (h *Handler) SEOPut(c *gin.Context) error {
 	return nil
 }
 
+// SettingsGet returns global site settings: brand name, contact info, logos, social links.
+// Returns NotFound if settings haven't been seeded yet.
 func (h *Handler) SettingsGet(c *gin.Context) error {
 	row, err := h.DB.One(c.Request.Context(), "cms.site_settings_get")
 	if err != nil {
@@ -254,6 +276,8 @@ func (h *Handler) SettingsGet(c *gin.Context) error {
 	return nil
 }
 
+// SettingsPut updates global site settings (admin-only).
+// Updates brand info, contact details, logos, search text, and other site-wide configuration.
 func (h *Handler) SettingsPut(c *gin.Context) error {
 	if u := auth.UserFrom(c); u == nil || u.Role != "admin" {
 		return apierr.Forbidden("Administrator access required.")
@@ -292,6 +316,9 @@ func (h *Handler) SettingsPut(c *gin.Context) error {
 // already dropped inactive rows, applied banner scheduling and resolved media
 // to URLs, so there is no shaping here that could diverge from what the
 // dashboard previews.
+// PublicPage serves published page content including all sections and collections.
+// Routine drops inactive rows, applies scheduling, and resolves media to public URLs.
+// Returns NotFound for unknown or disabled pages (NULL payload).
 func (h *Handler) PublicPage(c *gin.Context) error {
 	slug := c.Param("slug")
 	row, err := h.DB.One(c.Request.Context(), "cms.public_page_payload", slug)
@@ -309,6 +336,8 @@ func (h *Handler) PublicPage(c *gin.Context) error {
 
 // PublicSite serves the chrome every marketing route needs: settings, menus
 // and footer content, separate from any one page's payload.
+// PublicSite serves site-wide chrome: global settings, navigation menus, footer content.
+// Separate from page-specific content to allow reuse across all marketing routes.
 func (h *Handler) PublicSite(c *gin.Context) error {
 	row, err := h.DB.One(c.Request.Context(), "cms.public_site_payload")
 	if err != nil {

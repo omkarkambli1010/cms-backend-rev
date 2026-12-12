@@ -52,6 +52,10 @@ func NewService(cfg *config.Config, d *db.DB) *Service { return &Service{cfg: cf
 
 /* --- passwords ------------------------------------------------------------ */
 
+// hashPassword generates an scrypt password hash with the given salt.
+// Uses parameters: N=16384, r=8, p=1, 64-byte output.
+// Returns hex-encoded hash string or error if scrypt operation fails.
+// Compatible with password hashes from the Next.js app (maintains consistency).
 func hashPassword(password, salt string) (string, error) {
 	key, err := scrypt.Key([]byte(password), []byte(salt), 16384, 8, 1, 64)
 	if err != nil {
@@ -73,6 +77,9 @@ func VerifyPassword(password, expectedHash, salt string) bool {
 
 // tokenHash is an HMAC, not a bare SHA: the server-side secret is a pepper, so
 // a dump of admin_sessions cannot be turned into a working cookie.
+// tokenHash generates HMAC-SHA256 hash of a session token using the server's session secret.
+// The secret acts as a pepper, so a database dump of admin_sessions cannot be used to forge tokens.
+// Returns hex-encoded hash used for secure session storage.
 func (s *Service) tokenHash(token string) string {
 	m := hmac.New(sha256.New, []byte(s.cfg.SessionSecret))
 	m.Write([]byte(token))
@@ -80,6 +87,10 @@ func (s *Service) tokenHash(token string) string {
 }
 
 // CreateSession issues a session and sets the cookie.
+// CreateSession creates a new session for the user and sets an HTTP cookie.
+// Generates a random 32-byte token, stores it hashed in the database with expiration time.
+// Sets HttpOnly cookie with appropriate security flags (Secure in production, SameSite=Lax).
+// User-Agent and IP are stored for audit purposes (truncated to safe lengths).
 func (s *Service) CreateSession(c *gin.Context, userID int64) error {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -114,6 +125,9 @@ func (s *Service) CreateSession(c *gin.Context, userID int64) error {
 	return nil
 }
 
+// DestroySession revokes the user's session in the database and clears the session cookie.
+// Best-effort on database error (cookie is cleared either way).
+// Called on user logout and when session becomes invalid.
 func (s *Service) DestroySession(c *gin.Context) {
 	if token, err := c.Cookie(CookieName); err == nil && token != "" {
 		if _, err := s.db.Call(c.Request.Context(), "cms.session_revoke", s.tokenHash(token)); err != nil {
@@ -128,6 +142,9 @@ func (s *Service) DestroySession(c *gin.Context) {
 }
 
 // Resolve returns the signed-in user, or nil.
+// Resolve returns the authenticated user from the session cookie, or nil if not signed in.
+// Development bypass mode returns a hardcoded admin user bypassing all authentication.
+// Returns error only on database failure (not found or invalid session returns nil).
 func (s *Service) Resolve(ctx context.Context, c *gin.Context) (*User, error) {
 	if s.cfg.DevBypassAuth {
 		u := bypassUser
@@ -149,11 +166,15 @@ func (s *Service) Resolve(ctx context.Context, c *gin.Context) (*User, error) {
 	return u, nil
 }
 
+// Bypassed returns whether development auth bypass is currently active.
 func (s *Service) Bypassed() bool { return s.cfg.DevBypassAuth }
 
 const userKey = "cms.user"
 
 // RequireUser is the guard for every admin route.
+// RequireUser is middleware that guards admin routes.
+// Requires a valid authenticated session, responds with 401 Unauthorized if missing or invalid.
+// Sets user in context for handler access via UserFrom().
 func (s *Service) RequireUser() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		u, err := s.Resolve(c.Request.Context(), c)
@@ -170,6 +191,9 @@ func (s *Service) RequireUser() gin.HandlerFunc {
 	}
 }
 
+// RequireAdmin is middleware that guards admin-only operations.
+// Requires user to be authenticated AND have admin role.
+// Responds with 403 Forbidden if user is not an admin.
 func (s *Service) RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		u := UserFrom(c)
@@ -182,6 +206,10 @@ func (s *Service) RequireAdmin() gin.HandlerFunc {
 }
 
 // RequirePublicToken guards the two routes the marketing site reads.
+// RequirePublicToken guards public API routes that read published content.
+// Requires Authorization header with Bearer token matching CMS_PUBLIC_API_TOKEN.
+// Responds with 401 Unauthorized if token is missing, invalid, or service not configured.
+// Uses constant-time comparison to prevent timing attacks.
 func (s *Service) RequirePublicToken() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		expected := s.cfg.PublicAPIToken
@@ -203,6 +231,9 @@ func (s *Service) RequirePublicToken() gin.HandlerFunc {
 	}
 }
 
+// UserFrom retrieves the authenticated user from the context.
+// Returns nil if no user is present or is not of User type.
+// Called by handlers to access the user set by RequireUser middleware.
 func UserFrom(c *gin.Context) *User {
 	if v, ok := c.Get(userKey); ok {
 		if u, ok := v.(*User); ok {
@@ -235,6 +266,11 @@ type Throttle struct {
 func NewThrottle() *Throttle { return &Throttle{m: map[string]*attempt{}} }
 
 // Hit records an attempt and reports whether it is within the allowance.
+// Hit records a login attempt for the given key (username|IP combination).
+// Returns true if attempt is within the allowance, false if limit exceeded.
+// Throttle window is 15 minutes with max 10 attempts; resets after window expires.
+// Cleans up expired entries opportunistically when map exceeds 10,000 entries.
+// Per-instance throttle (not shared across server instances).
 func (t *Throttle) Hit(key string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -256,6 +292,7 @@ func (t *Throttle) Hit(key string) bool {
 	return a.count <= maxAttempts
 }
 
+// Clear removes all throttle records for a key (after successful login).
 func (t *Throttle) Clear(key string) {
 	t.mu.Lock()
 	delete(t.m, key)
@@ -264,6 +301,9 @@ func (t *Throttle) Clear(key string) {
 
 // ClientIP is the first hop of X-Forwarded-For (set by the Next.js proxy), or
 // the socket address when the service is called directly.
+// ClientIP returns the client's IP address from X-Forwarded-For header (first hop, set by Next.js proxy).
+// Falls back to Gin's ClientIP() if header is missing or empty.
+// Used for login throttling and session auditing.
 func ClientIP(c *gin.Context) string {
 	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
 		if first, _, _ := strings.Cut(xff, ","); strings.TrimSpace(first) != "" {

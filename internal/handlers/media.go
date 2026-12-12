@@ -13,6 +13,7 @@ import (
 	"cms-backend/internal/db"
 )
 
+// clamp restricts a value to be within [lo, hi] range (inclusive).
 func clamp(v, lo, hi int64) int64 {
 	if v < lo {
 		return lo
@@ -23,6 +24,7 @@ func clamp(v, lo, hi int64) int64 {
 	return v
 }
 
+// queryInt parses an integer query parameter, returning fallback if parsing fails or value not present.
 func queryInt(c *gin.Context, key string, fallback int64) int64 {
 	if v, err := strconv.ParseInt(c.Query(key), 10, 64); err == nil {
 		return v
@@ -30,6 +32,8 @@ func queryInt(c *gin.Context, key string, fallback int64) int64 {
 	return fallback
 }
 
+// queryNullable returns a query parameter value or nil if not present.
+// Used to pass optional search filters to database routines.
 func queryNullable(c *gin.Context, key string) any {
 	if v, ok := c.GetQuery(key); ok {
 		return v
@@ -37,6 +41,8 @@ func queryNullable(c *gin.Context, key string) any {
 	return nil
 }
 
+// truncate limits a string to max runes (characters), respecting UTF-8 boundaries.
+// Returns string unchanged if already within limit.
 func truncate(s string, max int) string {
 	if utf8.RuneCountInString(s) <= max {
 		return s
@@ -44,6 +50,9 @@ func truncate(s string, max int) string {
 	return string([]rune(s)[:max])
 }
 
+// MediaList returns paginated media files with optional search and folder filters.
+// Limit is clamped to [1, 200]; offset defaults to 0.
+// total_count from window function is extracted and returned separately.
 func (h *Handler) MediaList(c *gin.Context) error {
 	limit := clamp(queryInt(c, "limit", 50), 1, 200)
 	offset := queryInt(c, "offset", 0)
@@ -69,6 +78,8 @@ func (h *Handler) MediaList(c *gin.Context) error {
 	return nil
 }
 
+// MediaGet returns a media file's details and all places where it's used in content.
+// Usage information is shown before the delete button to explain refusal if media is in use.
 func (h *Handler) MediaGet(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -89,6 +100,8 @@ func (h *Handler) MediaGet(c *gin.Context) error {
 	return nil
 }
 
+// MediaUpdate updates media metadata: alt_text, title, and folder.
+// Filename is never updated (stays as originally uploaded for record-keeping).
 func (h *Handler) MediaUpdate(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -116,6 +129,8 @@ func (h *Handler) MediaUpdate(c *gin.Context) error {
 	return nil
 }
 
+// MediaDelete removes media row from database (file remains on disk for cache/CDN references).
+// Orphaned files consume minimal space; deleting referenced files cannot be undone.
 func (h *Handler) MediaDelete(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -133,6 +148,10 @@ func (h *Handler) MediaDelete(c *gin.Context) error {
 	return nil
 }
 
+// MediaUpload handles file upload via multipart form.
+// Calls media.Store() for security validation and disk I/O, then stores metadata in database.
+// Discards file from disk if database insert fails; metadata is source of truth.
+// Browser filename is truncated and stored as label only (never used as file path).
 func (h *Handler) MediaUpload(c *gin.Context) error {
 	user := auth.UserFrom(c)
 

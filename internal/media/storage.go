@@ -43,8 +43,16 @@ type Stored struct {
 
 type Storage struct{ cfg *config.Config }
 
+// New creates a new Media storage handler with the given configuration.
 func New(cfg *config.Config) *Storage { return &Storage{cfg: cfg} }
 
+// Store saves an uploaded file to disk under a generated UUID name and returns metadata.
+// Security: browser-provided filename is never used as path (only stored as metadata).
+// Validates: file type against allowed MIME types (PNG, JPEG, WebP, GIF, SVG, AVIF).
+// Verifies: file content matches declared type for raster formats (prevents script uploads).
+// Checks: file size against configured limit (default 5MB).
+// Creates: year/month subdirectories for organization; returns public URL and absolute path.
+// Returns error if validation fails; file is not stored on error.
 func (s *Storage) Store(fh *multipart.FileHeader) (*Stored, error) {
 	mimeType := fh.Header.Get("Content-Type")
 	ext, ok := allowed[mimeType]
@@ -117,4 +125,8 @@ func (s *Storage) Store(fh *multipart.FileHeader) (*Stored, error) {
 
 // Discard removes a file written moments ago when its database row could not
 // be made. Failing the request over a leftover would report the wrong problem.
+// Discard removes a file that was just written to disk.
+// Called when storing the file was successful but its database row creation failed.
+// Silently ignores removal errors (file may have already been deleted).
+// Ensures failed transactions don't leave orphaned files.
 func (s *Storage) Discard(path string) { _ = os.Remove(path) }

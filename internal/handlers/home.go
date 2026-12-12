@@ -14,6 +14,9 @@ import (
 
 // Sections is the home hub's list. Rows come from the database, but whether a
 // fold has a dashboard screen, and what it is called, comes from the registry.
+// Sections lists home page sections and their available collections.
+// Integrates with registry to show labels and determine screen availability.
+// Returns section id, key, name, label, display_order, active status, and collections.
 func (h *Handler) Sections(c *gin.Context) error {
 	page := c.DefaultQuery("page", "home")
 	rows, err := h.DB.Call(c.Request.Context(), "cms.section_list_by_page", page)
@@ -51,6 +54,7 @@ func (h *Handler) Sections(c *gin.Context) error {
 	return nil
 }
 
+// SectionSetActive toggles a section's active/inactive status (publication control).
 func (h *Handler) SectionSetActive(c *gin.Context) error {
 	id, err := pathID(c, "id")
 	if err != nil {
@@ -76,6 +80,8 @@ func (h *Handler) SectionSetActive(c *gin.Context) error {
 	return nil
 }
 
+// SectionsReorder reorders sections on a page by their IDs.
+// Defaults to "home" page if not specified; routine validates exact ID match.
 func (h *Handler) SectionsReorder(c *gin.Context) error {
 	body, err := readJSON(c)
 	if err != nil {
@@ -103,6 +109,8 @@ func (h *Handler) SectionsReorder(c *gin.Context) error {
 
 /* --- one fold's shell ----------------------------------------------------- */
 
+// SectionGet returns section configuration including fields, collections, block data, and singleton data (if present).
+// Routes to contentSectionGet for generic content sections, or returns home section metadata.
 func (h *Handler) SectionGet(c *gin.Context) error {
 	key := c.Param("section")
 	if content := cms.ResolveContentSection(pageOf(c), key); content != nil {
@@ -147,6 +155,9 @@ func (h *Handler) SectionGet(c *gin.Context) error {
 	return nil
 }
 
+// SectionPut updates section configuration: block data, singleton (hero/sticky-nudge), or generic section metadata.
+// Routes to contentSectionPut for generic content sections.
+// Handles hero and sticky-nudge specialized fields; validates all against field definitions.
 func (h *Handler) SectionPut(c *gin.Context) error {
 	key := c.Param("section")
 	if content := cms.ResolveContentSection(pageOf(c), key); content != nil {
@@ -248,6 +259,9 @@ func (h *Handler) SectionPut(c *gin.Context) error {
 // CollectionList serves one handler for twenty-odd collections because they
 // all expose the same operations under the same names. What differs (the
 // routine prefix, the parent, the argument order) is data in the registry.
+// CollectionList returns all items in a collection, optionally filtered to active only.
+// Routes to contentList for generic content sections.
+// Returns collection metadata, parent ID, and flattened items.
 func (h *Handler) CollectionList(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentList(c, content)
@@ -274,6 +288,9 @@ func (h *Handler) CollectionList(c *gin.Context) error {
 	return nil
 }
 
+// CollectionCreate creates a new item in a collection (201 Created).
+// Routes to contentCreate for generic content sections.
+// Validates all fields against collection definition; display_order is auto-assigned.
 func (h *Handler) CollectionCreate(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentCreate(c, content)
@@ -305,6 +322,9 @@ func (h *Handler) CollectionCreate(c *gin.Context) error {
 	return nil
 }
 
+// CollectionReorder reorders items in a collection by ID list.
+// Routes to contentReorder for generic content sections.
+// Routine validates that ID list exactly matches level's current IDs.
 func (h *Handler) CollectionReorder(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentReorder(c, content)
@@ -341,6 +361,8 @@ func (h *Handler) CollectionReorder(c *gin.Context) error {
 	return nil
 }
 
+// CollectionGet returns a single collection item's details.
+// Routes to contentGet for generic content sections.
 func (h *Handler) CollectionGet(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentGet(c, content)
@@ -364,6 +386,9 @@ func (h *Handler) CollectionGet(c *gin.Context) error {
 	return nil
 }
 
+// CollectionUpdate updates a collection item with new field values.
+// Routes to contentUpdate for generic content sections.
+// Validates all fields against collection definition.
 func (h *Handler) CollectionUpdate(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentUpdate(c, content)
@@ -392,6 +417,8 @@ func (h *Handler) CollectionUpdate(c *gin.Context) error {
 	return nil
 }
 
+// CollectionDelete deletes a collection item and cascades to its children.
+// Routes to contentDelete for generic content sections.
 func (h *Handler) CollectionDelete(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentDelete(c, content)
@@ -420,6 +447,9 @@ func (h *Handler) CollectionDelete(c *gin.Context) error {
 // CollectionSetActive is the publication switch. is_active is the only
 // publication control there is (there is no draft state), so this is how a
 // row leaves the page.
+// CollectionSetActive toggles a collection item's active/inactive status (publication control).
+// Routes to contentSetActive for generic content sections.
+// is_active is the only publication control; there is no draft state.
 func (h *Handler) CollectionSetActive(c *gin.Context) error {
 	if content := cms.ResolveContentSection(pageOf(c), c.Param("section")); content != nil {
 		return h.contentSetActive(c, content)
@@ -452,6 +482,10 @@ func (h *Handler) CollectionSetActive(c *gin.Context) error {
 // CollectionSetLead promotes one story to the lead slot. A route of its own
 // because the lead is exclusive: the routine demotes the current lead in the
 // same statement, so the digest never renders two lead cards or none.
+// CollectionSetLead promotes a collection item to the lead slot (featured).
+// Routine automatically demotes the current lead in the same statement.
+// Exclusive: digest never renders two lead cards or none.
+// Only available for collections with set_lead action defined.
 func (h *Handler) CollectionSetLead(c *gin.Context) error {
 	def, err := collectionFor(c)
 	if err != nil {
