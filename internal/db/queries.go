@@ -1121,6 +1121,14 @@ var queries = map[string]query{
     FROM cms.seo_files f
    ORDER BY f.file_name) AS t(id, file_name, size_bytes, created_at, updated_at)`,
 	},
+	"cms.sitemap_page_list": {
+		N: 0,
+		SQL: `SELECT * FROM (SELECT p.slug, p.route, s.robots
+    FROM cms.pages p
+    LEFT JOIN cms.seo_metadata s ON s.page_id = p.id
+   WHERE p.is_active
+   ORDER BY p.route) AS t(slug, route, robots)`,
+	},
 	"cms.seo_get_by_page": {
 		N: 1,
 		SQL: `SELECT * FROM (SELECT s.id, p.slug, s.meta_title, s.meta_description, s.meta_keywords,

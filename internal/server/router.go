@@ -93,6 +93,14 @@ func New(cfg *config.Config, database *db.DB) *gin.Engine {
 	// Used by public-facing websites to get site-wide settings
 	pub.GET("/site", handlersWrap(h.PublicSite))
 
+	// GET /api/public/sitemap - Active CMS pages for the site's generated sitemap
+	// Response: {pages: [{slug, route, robots}]}
+	pub.GET("/sitemap", handlersWrap(h.PublicSitemapPages))
+
+	// GET /api/public/seo-files/:name - An uploaded XML file, served by the site
+	// Response: {id, file_name, content, size_bytes, updated_at}
+	pub.GET("/seo-files/:name", handlersWrap(h.SEOFileGet))
+
 	// ===== ADMIN OVERVIEW ENDPOINT =====
 	// All admin endpoints require authenticated user (see authSvc.RequireUser())
 	// Admin endpoints manage the CMS dashboard content and settings
@@ -270,6 +278,23 @@ func New(cfg *config.Config, database *db.DB) *gin.Engine {
 	// Request: {page_title, meta_description, keywords, og_image, canonical_url}
 	// Response: {slug, page_title, meta_description, ...}
 	admin.PUT("/seo/:slug", handlersWrap(h.SEOPut))
+
+	// ===== XML FILES FOR SEARCH ENGINES =====
+	// Up to 3 files, served from the public site root under their own names
+
+	// GET /api/admin/seo-files - List the files without their content
+	// Response: {items: [{id, file_name, size_bytes, created_at, updated_at}]}
+	admin.GET("/seo-files", handlersWrap(h.SEOFileList))
+
+	// GET /api/admin/seo-files/:name - One file with its content
+	admin.GET("/seo-files/:name", handlersWrap(h.SEOFileGet))
+
+	// PUT /api/admin/seo-files/:name - Upload or replace a file
+	// Request: {content: string} - well-formed XML, at most 10 MB
+	admin.PUT("/seo-files/:name", handlersWrap(h.SEOFilePut))
+
+	// DELETE /api/admin/seo-files/:name - Remove a file from the site
+	admin.DELETE("/seo-files/:name", handlersWrap(h.SEOFileDelete))
 
 	// ===== SITE SETTINGS =====
 	// Global site-wide settings and configuration

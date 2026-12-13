@@ -36,7 +36,12 @@ const maxJSONBytes = 1 << 20
 // Enforces a maximum request body size of 1MB to prevent resource exhaustion.
 // Returns validation error if body is not valid JSON or is not a JSON object.
 func readJSON(c *gin.Context) (map[string]any, error) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBytes)
+	return readJSONWithin(c, maxJSONBytes)
+}
+
+// readJSONWithin is readJSON for the few bodies that carry a whole file.
+func readJSONWithin(c *gin.Context, limit int64) (map[string]any, error) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	data, err := io.ReadAll(c.Request.Body)
 	if err != nil {
 		return nil, apierr.Validation(nil, "Request body is not valid JSON.")
