@@ -349,6 +349,7 @@ func (h *Handler) CollectionReorder(c *gin.Context) error {
 	// The routine rejects an id set that is not exactly the parent's current
 	// one, so a dashboard that has drifted fails the whole reorder rather than
 	// renumbering the rows it still knows about.
+	// Pass ids directly as []int64 - pgx will infer it as BIGINT[]
 	args := []any{ids}
 	if parent != nil {
 		args = []any{parent, ids}

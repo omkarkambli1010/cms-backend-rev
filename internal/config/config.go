@@ -98,7 +98,8 @@ func Load() (*Config, error) {
 		c.Addr = "127.0.0.1:8080"
 	}
 	if c.MediaDir == "" {
-		c.MediaDir = "../cms-website/public/uploads"
+		// c.MediaDir = "../cms-website/public/uploads"
+		c.MediaDir = "../corporate-web-rev/public/uploads"
 	}
 	if c.MediaPublicPath == "" {
 		c.MediaPublicPath = "/uploads"

@@ -225,7 +225,23 @@ func (r reorder) run(ctx context.Context, q Querier, args []any) ([]Row, error) 
 func renumber(ctx context.Context, q Querier, table, where string, scope []any, ids any, lenient bool) ([]Row, error) {
 	n := len(scope)
 	idParam := fmt.Sprintf("$%d::BIGINT[]", n+1)
-	args := append(append([]any{}, scope...), ids)
+
+	// Ensure ids is passed as a slice so pgx recognizes it as an array type
+	var idSlice []int64
+	switch v := ids.(type) {
+	case []int64:
+		idSlice = v
+	case []any:
+		// Convert []any to []int64
+		idSlice = make([]int64, len(v))
+		for i, item := range v {
+			if val, ok := item.(int64); ok {
+				idSlice[i] = val
+			}
+		}
+	}
+
+	args := append(append([]any{}, scope...), idSlice)
 	list := "SELECT * FROM " + table + " WHERE " + where + " ORDER BY display_order, id"
 
 	counts, err := run(ctx, q, fmt.Sprintf(`SELECT coalesce(cardinality(%[1]s), 0) AS given,
@@ -250,10 +266,15 @@ func renumber(ctx context.Context, q Querier, table, where string, scope []any, 
 	if !lenient && count("total") != given {
 		return nil, fail(codeCardinality, "Reorder list is incomplete: %s rows exist, %s were given", count("total"), given)
 	}
+	// WHERE repeats the scope filter (r.`+where+`) even though r.id = t.id
+	// already pins each row uniquely. Without it, the scope parameter(s)
+	// bound into args (e.g. $1) would never appear in this statement's SQL
+	// text, and Postgres cannot infer an unused parameter's type: that is
+	// exactly 42P18, "could not determine data type of parameter $1".
 	if _, err := run(ctx, q, `UPDATE `+table+` AS r SET display_order = t.position
 		FROM (SELECT id, ordinality::INTEGER AS position
 		        FROM unnest(`+idParam+`) WITH ORDINALITY AS u(id, ordinality)) AS t
-		WHERE r.id = t.id`, args...); err != nil {
+		WHERE r.id = t.id AND `+where, args...); err != nil {
 		return nil, err
 	}
 	return run(ctx, q, list, scope...)
