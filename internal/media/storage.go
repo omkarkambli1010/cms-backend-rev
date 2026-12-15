@@ -8,12 +8,15 @@
 package media
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -87,6 +90,23 @@ func (s *Storage) Store(fh *multipart.FileHeader) (*Stored, error) {
 	if sniffed := http.DetectContentType(head); mimeType != "image/svg+xml" && mimeType != "image/avif" && sniffed != mimeType {
 		return nil, apierr.Validation(map[string]string{"file": "The file's contents do not match its type."}, "")
 	}
+	// SVG is XML that browsers will execute: an uploaded .svg opened directly
+	// runs its scripts on this site's origin. AVIF is not recognised by Go's
+	// sniffer, so its container header is checked by hand.
+	switch mimeType {
+	case "image/svg+xml":
+		whole, err := io.ReadAll(io.LimitReader(src, s.cfg.MediaMaxBytes+1))
+		if err != nil {
+			return nil, err
+		}
+		if reason := unsafeSVG(whole); reason != "" {
+			return nil, apierr.Validation(map[string]string{"file": "This SVG contains " + reason + ", which is not allowed."}, "")
+		}
+	case "image/avif":
+		if len(head) < 12 || string(head[4:8]) != "ftyp" || !strings.Contains(string(head[8:min(len(head), 32)]), "avi") {
+			return nil, apierr.Validation(map[string]string{"file": "The file's contents do not match its type."}, "")
+		}
+	}
 	if _, err := src.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
@@ -130,3 +150,44 @@ func (s *Storage) Store(fh *multipart.FileHeader) (*Stored, error) {
 // Silently ignores removal errors (file may have already been deleted).
 // Ensures failed transactions don't leave orphaned files.
 func (s *Storage) Discard(path string) { _ = os.Remove(path) }
+
+var (
+	svgActive = regexp.MustCompile(`(?is)<\s*(script|foreignobject|iframe|object|embed|animate|set|handler)\b`)
+	svgEvent  = regexp.MustCompile(`(?is)\son[a-z]+\s*=`)
+	svgRef    = regexp.MustCompile(`(?is)\b(?:xlink:)?(?:href|src)\s*=\s*["']\s*([^"']*)["']`)
+	svgImage  = regexp.MustCompile(`(?i)^data:image/(png|jpe?g|webp|gif);base64,`)
+	svgJS     = regexp.MustCompile(`(?is)(javascript|vbscript)\s*:`)
+)
+
+// unsafeSVG names what makes an SVG executable or able to pull in remote
+// content, or "" when it has none. It refuses rather than rewrites: a changed
+// file is no longer the artwork the editor chose.
+func unsafeSVG(b []byte) string {
+	switch {
+	case svgActive.Match(b):
+		return "scripts or embedded content"
+	case svgEvent.Match(b):
+		return "event handlers"
+	case svgJS.Match(b):
+		return "script links"
+	case externalRef(b):
+		return "links to other resources"
+	case !bytes.Contains(bytes.ToLower(b), []byte("<svg")):
+		return "no SVG element"
+	}
+	return ""
+}
+
+// externalRef reports a reference that leaves the file. In-file references
+// (#id, used by gradients and <use>) and embedded raster images are what real
+// artwork contains; anything else - a URL, another data: type - is refused.
+func externalRef(b []byte) bool {
+	for _, m := range svgRef.FindAllSubmatch(b, -1) {
+		v := strings.TrimSpace(string(m[1]))
+		if v == "" || strings.HasPrefix(v, "#") || svgImage.MatchString(v) {
+			continue
+		}
+		return true
+	}
+	return false
+}

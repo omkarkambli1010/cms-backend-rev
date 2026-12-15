@@ -1780,8 +1780,41 @@
                   "name": "logo_media",
                   "label": "Logo",
                   "kind": "media"
+                },
+                {
+                  "name": "slug",
+                  "label": "Page address",
+                  "kind": "slug",
+                  "max": 80,
+                  "help": "The award's own page is /about/awards/<address>. Leave empty to use one made from the title."
+                },
+                {
+                  "name": "link",
+                  "label": "Link",
+                  "kind": "href",
+                  "help": "Optional. Where the card goes when clicked, instead of its own page: a path such as /about or a full https:// address."
+                },
+                {
+                  "name": "detail_heading",
+                  "label": "Award page heading",
+                  "kind": "text",
+                  "max": 160,
+                  "help": "Optional. The title is used when this is empty."
+                },
+                {
+                  "name": "detail_image",
+                  "label": "Award page image",
+                  "kind": "media",
+                  "help": "Shown above the text on the award's own page."
+                },
+                {
+                  "name": "detail_body",
+                  "label": "Award page text",
+                  "kind": "richparagraphs",
+                  "help": "Shown on the award's own page. Type or paste; bold, italic, links and bullets are kept."
                 }
-              ]
+              ],
+              "keyField": "slug"
             }
           ]
         },
@@ -1806,9 +1839,9 @@
               "fields": [
                 {
                   "name": "key",
-                  "label": "Key",
+                  "label": "Page address",
                   "kind": "slug",
-                  "help": "Optional handle, e.g. tata-memorial."
+                  "help": "The activity's own page is /about/csr/<address>, e.g. tata-memorial. Leave empty to use one made from the title."
                 },
                 {
                   "name": "title",
@@ -1828,6 +1861,31 @@
                   "name": "image_media",
                   "label": "Photo",
                   "kind": "media"
+                },
+                {
+                  "name": "link",
+                  "label": "Link",
+                  "kind": "href",
+                  "help": "Optional. Where the card goes when clicked, instead of its own page: a path such as /about or a full https:// address."
+                },
+                {
+                  "name": "detail_heading",
+                  "label": "Activity page heading",
+                  "kind": "text",
+                  "max": 160,
+                  "help": "Optional. The title is used when this is empty."
+                },
+                {
+                  "name": "detail_image",
+                  "label": "Activity page image",
+                  "kind": "media",
+                  "help": "Shown above the text on the activity's own page."
+                },
+                {
+                  "name": "detail_body",
+                  "label": "Activity page text",
+                  "kind": "richparagraphs",
+                  "help": "Shown on the activity's own page. Type or paste; bold, italic, links and bullets are kept."
                 }
               ]
             }
@@ -2096,8 +2154,8 @@
                 {
                   "name": "bio",
                   "label": "Biography",
-                  "kind": "lines",
-                  "help": "One paragraph per line. Empty = no biography text."
+                  "kind": "richparagraphs",
+                  "help": "Type or paste the biography. Bold, italic, links and bullets are kept when pasting from Word, Google Docs or a web page. Empty = no biography text."
                 }
               ]
             }

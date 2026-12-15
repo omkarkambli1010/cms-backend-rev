@@ -305,12 +305,13 @@ func (t *Throttle) Clear(key string) {
 // ClientIP returns the client's IP address from X-Forwarded-For header (first hop, set by Next.js proxy).
 // Falls back to Gin's ClientIP() if header is missing or empty.
 // Used for login throttling and session auditing.
+//
+// X-Forwarded-For is NOT read directly any more. The dashboard's browser now
+// calls this service itself, so the header is whatever the caller typed, and
+// trusting it would let anyone dodge the login throttle by rotating a fake
+// address. Gin's ClientIP() uses the TCP peer, and honours the header only when
+// the peer is one of CMS_TRUSTED_PROXIES (a load balancer you run).
 func ClientIP(c *gin.Context) string {
-	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
-		if first, _, _ := strings.Cut(xff, ","); strings.TrimSpace(first) != "" {
-			return strings.TrimSpace(first)
-		}
-	}
 	return c.ClientIP()
 }
 

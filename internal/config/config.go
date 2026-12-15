@@ -25,6 +25,12 @@ type Config struct {
 	MediaPublicPath  string
 	MediaMaxBytes    int64
 	DevBypassAuth    bool
+	// CORSOrigins are the browser origins allowed to call the API directly with
+	// the session cookie (the dashboard). Exact match, no wildcards.
+	CORSOrigins []string
+	// TrustedProxies are the addresses (or CIDRs) of reverse proxies / load
+	// balancers in front of this service; only they may set X-Forwarded-For.
+	TrustedProxies []string
 }
 
 // loadEnvFile reads environment variables from a .env file if it exists.
@@ -91,6 +97,21 @@ func Load() (*Config, error) {
 		MediaDir:         strings.TrimSpace(os.Getenv("CMS_MEDIA_DIR")),
 		MediaPublicPath:  strings.TrimRight(strings.TrimSpace(os.Getenv("CMS_MEDIA_PUBLIC_PATH")), "/"),
 		MediaMaxBytes:    intEnv("CMS_MEDIA_MAX_BYTES", 5*1024*1024),
+	}
+
+	for _, o := range strings.Split(os.Getenv("CMS_CORS_ORIGINS"), ",") {
+		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
+			c.CORSOrigins = append(c.CORSOrigins, o)
+		}
+	}
+	for _, p := range strings.Split(os.Getenv("CMS_TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			c.TrustedProxies = append(c.TrustedProxies, p)
+		}
+	}
+	if len(c.CORSOrigins) == 0 && !c.Production {
+		// Local development: the dashboard runs on port 3001.
+		c.CORSOrigins = []string{"http://localhost:3001", "http://127.0.0.1:3001"}
 	}
 
 	if c.Addr == "" {

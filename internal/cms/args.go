@@ -105,6 +105,9 @@ func coerce(f FieldDef, raw any) coerced {
 		}
 		return coerced{value: out}
 
+	case "richparagraphs":
+		return coerceRichParagraphs(raw)
+
 	case "lines":
 		out := []string{}
 		if raw == nil {
@@ -258,4 +261,56 @@ func BuildArgs(def *CollectionDef, body map[string]any, mode string) ([]any, err
 		return nil, apierr.Validation(problems, "")
 	}
 	return args, nil
+}
+
+const (
+	maxRichParagraphs = 300
+	maxRichParagraph  = 5000
+)
+
+var markupLink = regexp.MustCompile(`\[[^\]]*\]\(([^)]*)\)`)
+
+// coerceRichParagraphs validates a list of paragraphs written in the CMS's
+// light markup (**bold**, *italic*, [text](link), "- " bullets). The public
+// site renders it as text and elements, never as HTML, but the store is the
+// last place that can refuse a hostile value, so it does: control characters
+// are dropped, the list and each paragraph are capped, and a link whose target
+// is not a path or an http, https, mailto or tel address is rejected.
+func coerceRichParagraphs(raw any) coerced {
+	out := []string{}
+	if raw == nil {
+		return coerced{value: out}
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return coerced{out, "Expected a list of paragraphs."}
+	}
+	if len(list) > maxRichParagraphs {
+		return coerced{out, fmt.Sprintf("Use at most %d paragraphs.", maxRichParagraphs)}
+	}
+	for _, e := range list {
+		s, ok := e.(string)
+		if !ok {
+			continue
+		}
+		s = strings.TrimSpace(strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f {
+				return ' '
+			}
+			return r
+		}, s))
+		if s == "" {
+			continue
+		}
+		if utf8.RuneCountInString(s) > maxRichParagraph {
+			return coerced{out, fmt.Sprintf("A paragraph may be at most %d characters.", maxRichParagraph)}
+		}
+		for _, m := range markupLink.FindAllStringSubmatch(s, -1) {
+			if p := checkHref(strings.TrimSpace(m[1]), true); p != "" {
+				return coerced{out, "A link in the text is not allowed: " + p}
+			}
+		}
+		out = append(out, s)
+	}
+	return coerced{value: out}
 }
